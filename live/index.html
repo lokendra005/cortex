@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cortex — buy only the missing rows</title>
+<meta name="claude:search" content="An interactive replay of Cortex, a planner that lets a job-search research agent reuse earlier results and buy only the rows it is missing. You pick companies and a date window, preview a per-company reuse plan, execute it, and compare four caching strategies with an equality proof and SHA-256 digests. Table-led planning-office look in stone, black and brick red. Also known as a cache planner demo or incremental query cost comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#221f1c);--ink:light-dark(#141210,#eeeae4);--soft:light-dark(#5f5a53,#a9a299);--rule:light-dark(#cfcac2,#3a3530);--brick:#c8371e;--brick-ink:light-dark(#a82c16,#ff7a5c);--teal:light-dark(#1f6f5c,#6fd3b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:6px;border:1.5px solid var(--ink);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button.primary{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--brick);outline-offset:2px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:500}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:4px;border:1.5px solid currentColor}
+.hit{color:var(--teal)}.miss{color:var(--brick-ink)}
+.note{font-size:13px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg);padding:28px 0 24px}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,52px)}
+header p{margin:8px 0 0;max-width:62ch;color:light-dark(#d9d4cc,#b9b2a8)}
+header .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header button,header select{background:transparent;color:var(--bg);border-color:var(--bg)}
+header button.primary{background:var(--brick);border-color:var(--brick);color:#fff}
+.badges{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.badges span{font-size:13px;font-weight:700;padding:3px 9px;border-radius:4px;background:var(--brick);color:#fff}
+.badges span.alt{background:transparent;border:1.5px solid var(--bg);color:var(--bg)}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Cortex — buy only the missing rows</h1>
+      <p>Reuse earlier job-search results per company, fetch only the gaps, and prove the answer matches a fresh filtered query.</p>
+      <div class="badges"><span>Fixture</span><span class="alt">Modelled credits</span><span class="alt" id="clockBadge">Clock 19 Dec 2026 00:00 UTC</span></div>
+    </div>
+    <div class="ctl">
+      <label for="ws" style="font-size:13px">Workspace</label>
+      <select id="ws"><option>W1</option><option>W2</option></select>
+      <button id="advance" title="Fixture coverage lives 5 minutes">Clock +6 min</button>
+      <button id="reset">Reset</button>
+      <button id="replay" class="primary">Replay Q1 → Q4</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.msg{margin:16px auto 0;padding:12px 16px;border-left:4px solid var(--brick);background:var(--panel);border-radius:4px}
+.msg:empty{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:8px;padding:20px}
+.panel h2{font-size:24px;margin-bottom:4px}
+.sub{font-size:13px;color:var(--soft);margin-bottom:14px}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-size:13px;color:var(--soft);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1.5px solid var(--rule);border-radius:6px;cursor:pointer}
+.chips input{width:18px;height:18px;accent-color:var(--brick)}
+.chips label:has(input:checked){border-color:var(--ink);font-weight:700}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 14px}
+.metrics div{border-top:3px solid var(--ink);padding-top:6px}
+.metrics b{display:block;font-size:22px;line-height:1.1}
+.metrics small{font-size:13px;color:var(--soft)}
+</style>
+<div class="wrap"><div class="msg" id="msg" role="status" aria-live="polite"></div></div>
+<main class="wrap">
+  <div class="grid">
+    <section class="panel" aria-labelledby="h1s">
+      <h2 id="h1s">1 · Query builder</h2>
+      <div class="sub">Twelve fictional postings, UTC, start inclusive, end exclusive 19 Dec 2026</div>
+      <form id="qform">
+        <fieldset><legend>Companies</legend><div class="chips">
+          <label><input type="checkbox" id="empA" checked> Company A</label>
+          <label><input type="checkbox" id="empB" checked> Company B</label>
+          <label><input type="checkbox" id="empC"> Company C</label>
+        </div></fieldset>
+        <fieldset><legend>Lookback</legend><div class="chips">
+          <label><input type="radio" name="lb" id="lb30" value="30" checked> 30 days · from 19 Nov</label>
+          <label><input type="radio" name="lb" id="lb7" value="7"> 7 days · from 12 Dec</label>
+        </div></fieldset>
+        <fieldset><legend>Fields (all compared)</legend><div class="chips">
+          <label><input type="checkbox" id="fTitle" checked> Title</label>
+          <label><input type="checkbox" id="fUrl" checked> URL</label>
+          <label><input type="checkbox" id="fDate" checked> Posted</label>
+        </div></fieldset>
+        <fieldset><div class="chips"><label><input type="checkbox" id="fresh"> Fresh-only (bypass reuse)</label></div></fieldset>
+        <button class="primary" id="previewBtn" type="submit">Preview query plan</button>
+        <p class="note" id="formNote">Planning makes no fetch and writes nothing.</p>
+      </form>
+      <details><summary>See the 12 fictional rows</summary><div class="scroll"><table class="stack" id="rowsTable"></table></div></details>
+    </section>
+
+    <section class="panel" aria-labelledby="h2s">
+      <h2 id="h2s">2 · Coverage plan</h2>
+      <div class="sub" id="planSub">Preview a query to see what Cortex would reuse and fetch.</div>
+      <div class="metrics" id="planMetrics"></div>
+      <div class="scroll"><table class="stack" id="planTable"></table></div>
+      <div class="scroll" style="margin-top:12px"><table class="stack" id="otherTable"></table></div>
+      <p class="note">No price is shown before the response: rows purchased are only known once the provider answers.</p>
+      <button class="primary" id="execBtn" disabled>Execute missing lookup and verify</button>
+    </section>
+  </div>
+</main>
+
+<style>
+.band{margin-top:28px;padding:28px 0}
+.band h2{font-size:clamp(26px,3.4vw,38px)}
+.bars td.barcell{width:45%}
+.bar{height:22px;background:var(--ink);border-radius:3px}
+.bar.cx{background:var(--brick)}
+.verdict{font-size:20px;font-weight:700;margin:14px 0 0;max-width:60ch}
+.verdict.bad{color:var(--brick-ink)}
+</style>
+<section class="band" aria-labelledby="h3s">
+  <div class="wrap">
+    <h2 id="h3s">3 · Four-strategy comparison</h2>
+    <div class="sub">Interactive session · modelled at 0.03 credits per row · cold start included</div>
+    <div class="panel">
+      <div class="scroll"><table class="bars stack" id="cmpTable"></table></div>
+      <div class="scroll" style="margin-top:16px"><table class="stack" id="perReq"></table></div>
+      <p class="verdict" id="cmpVerdict"></p>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h4s">
+  <div class="wrap">
+    <h2 id="h4s" style="font-size:clamp(26px,3.4vw,38px)">4 · Answer inspector</h2>
+    <div class="sub" id="inspSub">Execute a plan to inspect Cortex's answer against a fresh filtered reference.</div>
+    <div class="grid">
+      <div class="panel">
+        <div class="metrics" id="inspMetrics"></div>
+        <div class="scroll"><table class="stack" id="inspTable"></table></div>
+        <h3 style="margin:18px 0 8px;font-size:18px">Challenge</h3>
+        <div class="chips">
+          <button id="invB" class="primary" disabled>Invalidate B and replan</button>
+          <button id="invA" disabled>Invalidate A</button>
+          <button id="invC" disabled>Invalidate C</button>
+        </div>
+        <p class="note">Invalidation bumps the employer's generation and clears its coverage in all four stores of this workspace. It never touches the benchmark.</p>
+      </div>
+      <div class="panel">
+        <h3 style="font-size:18px;margin-bottom:8px">Field-level equality check</h3>
+        <div class="scroll" style="max-height:340px;overflow-y:auto"><table class="stack" id="fieldTable"></table></div>
+        <p class="note" id="digests" style="overflow-wrap:anywhere"></p>
+        <details><summary>Why each reuse decision was allowed or refused</summary><div class="scroll"><table class="stack" id="reasonTable"></table></div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="h5s" style="background:var(--ink);color:var(--bg);margin-top:36px">
+  <div class="wrap">
+    <h2 id="h5s">Deterministic benchmark, Q1 → Q4</h2>
+    <p style="max-width:66ch;color:light-dark(#d9d4cc,#b9b2a8)">Q1 A+B from 19 Nov · Q2 A+B from 12 Dec · Q3 repeat Q2 · Q4 A+B+C from 12 Dec · all end 19 Dec. Separate stores, frozen clock, each answer checked against the fresh reference.</p>
+    <button id="benchBtn" class="primary">Run benchmark</button>
+    <div class="panel" style="margin-top:16px;color:var(--ink)">
+      <div class="scroll"><table class="bars stack" id="benchTable"><tr><td class="note">Not run yet.</td></tr></table></div>
+      <p class="verdict" id="benchVerdict"></p>
+      <p class="note">A fixture calculation, not a measured provider saving. Provider credits, model spend and wall-clock time are separate metrics.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap" style="padding:28px 20px 40px"><p class="note">Fictional replay of the Cortex Streamlit app (ContextCon). No live data, no API calls; all twelve postings and employers are invented. The local app adds the live Crustdata adapter, tests and exports.</p></footer>
+
+<script>
+{
+/* ======================= engine (mirrors planner.py) ======================= */
+const DAY=864e5, MIN=6e4, LIFETIME=5*MIN;
+const T=(m,d,h=0)=>Date.UTC(2026,m-1,d,h);
+const NOW0=T(12,19), END=T(12,19), S30=T(11,19), S7=T(12,12);
+const STRATS=['direct','whole_exact','per_company_exact','cortex'];
+const LABEL={direct:'Direct (no reuse)',whole_exact:'Whole-request exact',per_company_exact:'Per-company exact',cortex:'Cortex'};
+const ALL_FIELDS=['title','url','date_added'];
+const RAW=[['A','A1',11,20,'Data Engineer'],['A','A2',11,25,'Backend Engineer'],['A','A3',12,1,'Product Analyst'],['A','A4',12,11,'Site Reliability Engineer'],['A','A5',12,12,'Machine Learning Engineer'],['A','A6',12,18,'Frontend Engineer'],['B','B1',11,21,'Account Executive'],['B','B2',11,28,'Support Lead'],['B','B3',12,6,'Data Scientist'],['B','B4',12,15,'Platform Engineer'],['C','C1',12,13,'Security Engineer'],['C','C2',12,16,'Research Scientist']];
+const JOBS=RAW.map(([c,id,m,d,t])=>({provider:'fixture',company_id:c,job_id:id,title:`${t} (${id})`,url:`https://jobs-${c.toLowerCase()}.example.invalid/postings/${id.toLowerCase()}`,date_added:T(m,d,12)}));
+const iso=ms=>new Date(ms).toISOString().replace('.000Z','Z');
+const key=j=>`${j.provider}|${j.company_id}|${j.job_id}`;
+const credits=r=>(Math.round(r*3)/100).toFixed(2);
+const fmtDay=ms=>new Date(ms).toLocaleDateString('en-GB',{day:'2-digit',month:'short',timeZone:'UTC'});
+
+function newBank(){return{stores:{},gens:{},version:0,id:1}}
+function store(bank,ws,s){const k=ws+'|'+s;return bank.stores[k]||(bank.stores[k]={bank,ws,strategy:s,entries:new Map(),rows:new Map()})}
+const gen=(bank,ws,e)=>bank.gens[ws+'|fixture|'+e]||0;
+function mkQuery(ws,emps,start,fields=ALL_FIELDS,fresh=false,label=''){
+  if(!emps.length) throw new Error('select at least one employer');
+  if(!fields.length) throw new Error('select at least one field');
+  return{ws,provider:'fixture',scope:'scope-1',filter:'none',emps:[...emps].sort(),start,end:END,fields:ALL_FIELDS.filter(f=>fields.includes(f)),fresh,label}}
+const sem=q=>[q.provider,q.ws,q.scope,q.filter];
+const fp=q=>JSON.stringify([sem(q),q.emps,q.start,q.end,q.fields]);
+const empFp=(q,e)=>JSON.stringify([sem(q),e,q.start,q.end,q.fields]);
+
+function check(c,q,now,g,exact){
+  if(c.ws!==q.ws||c.provider!==q.provider||c.scope!==q.scope) return 'Scope, workspace or API version changed';
+  if(c.filter!==q.filter) return 'Non-date filters differ';
+  if(!c.complete) return 'Coverage incomplete';
+  if(c.gen!==g) return 'Invalidated (generation changed)';
+  if(now>=c.expires) return 'Expired';
+  const mf=q.fields.filter(f=>!c.fields.includes(f)); if(mf.length) return 'Missing fields: '+mf.join(', ');
+  if(exact) return (c.start!==q.start||c.end!==q.end||c.fields.join()!==q.fields.join())?'Not an identical request':null;
+  if(!(c.start<=q.start&&q.end<=c.end)) return 'Interval not contained';
+  return null}
+const noCov=(st,q,e,dflt)=>{const g=gen(st.bank,q.ws,e);return g>0?`Invalidated (generation ${g})`:dflt};
+const dec=(e,hit,reason,g,c)=>({employer:e,hit,reason,gen:g,covId:c?c.id:null,covStart:c?c.start:null,covEnd:c?c.end:null});
+
+function plan(q,st,now){
+  const gens={};q.emps.forEach(e=>gens[e]=gen(st.bank,q.ws,e));let ds=[];
+  if(q.fresh) ds=q.emps.map(e=>dec(e,false,'Fresh-only request bypasses reusable coverage',gens[e]));
+  else if(st.strategy==='direct') ds=q.emps.map(e=>dec(e,false,'Direct strategy never reuses',gens[e]));
+  else if(st.strategy==='whole_exact'){
+    const f={};q.emps.forEach(e=>{const c=st.entries.get('whole:'+fp(q)+':'+e);f[e]=c?[c,check(c,q,now,gens[e],true)]:[null,noCov(st,q,e,'No identical prior request')]});
+    if(q.emps.every(e=>f[e][1]===null)) ds=q.emps.map(e=>dec(e,true,'Identical whole request cached',gens[e],f[e][0]));
+    else{const first=q.emps.map(e=>f[e][1]).find(r=>r);ds=q.emps.map(e=>dec(e,false,f[e][1]||`Whole request not reusable (${first})`,gens[e]))}
+  } else if(st.strategy==='per_company_exact'){
+    ds=q.emps.map(e=>{const c=st.entries.get('pce:'+empFp(q,e));if(!c) return dec(e,false,noCov(st,q,e,'No identical request for this employer'),gens[e]);const r=check(c,q,now,gens[e],true);return dec(e,r===null,r||'Identical employer request cached',gens[e],c)});
+  } else {
+    ds=q.emps.map(e=>{const cands=[...st.entries.values()].filter(c=>c.employer===e).sort((a,b)=>b.fetched-a.fetched||b.n-a.n);let first=null;
+      for(const c of cands){const r=check(c,q,now,gens[e],false);if(r===null) return dec(e,true,'Contains request',gens[e],c);first=first||r}
+      return cands.length?dec(e,false,first,gens[e],cands[0]):dec(e,false,noCov(st,q,e,'New employer'),gens[e])});
+  }
+  return{strategy:st.strategy,query:q,decisions:ds,missing:ds.filter(d=>!d.hit).map(d=>d.employer),gens,version:st.bank.version}}
+
+function providerSearch(emps,start,end){const w=new Set(emps);return JOBS.filter(j=>w.has(j.company_id)&&start<=j.date_added&&j.date_added<end).sort((a,b)=>key(a)<key(b)?-1:1)}
+function dedupe(rows){const m=new Map();for(const j of rows){const k=key(j);if(m.has(k)){if(JSON.stringify(m.get(k))!==JSON.stringify(j)) throw new Error('conflicting duplicate '+j.job_id);continue}m.set(k,j)}return[...m.keys()].sort().map(k=>m.get(k))}
+
+function execute(p,st,now){
+  const t0=performance.now(),q=p.query,reused={};
+  for(const d of p.decisions){if(!d.hit) continue;const c=st.entries.get(d.covId),g=gen(st.bank,q.ws,d.employer);
+    if(!c||g!==p.gens[d.employer]||check(c,q,now,g,st.strategy!=='cortex')!==null) throw new Error(`Reuse for ${d.employer} is no longer valid — preview a fresh plan`);reused[d.employer]=c}
+  let fresh=[],purchased=0,requests=0;
+  if(p.missing.length){
+    const res=providerSearch(p.missing,q.start,q.end);requests=1;purchased=res.length;
+    for(const e of p.missing) if(gen(st.bank,q.ws,e)!==p.gens[e]) throw new Error(e+' invalidated during the fetch — response discarded');
+    fresh=dedupe(res);
+    for(const e of p.missing){const er=fresh.filter(r=>r.company_id===e);
+      const id=st.strategy==='whole_exact'?'whole:'+fp(q)+':'+e:st.strategy==='per_company_exact'?'pce:'+empFp(q,e):`cov:${e}:${st.bank.id}`;
+      const c={id,n:st.bank.id++,ws:q.ws,provider:q.provider,scope:q.scope,filter:q.filter,employer:e,start:q.start,end:q.end,fields:q.fields,fetched:now,expires:now+LIFETIME,gen:p.gens[e],refs:er.map(key),complete:true};
+      if(st.strategy==='cortex') for(const o of [...st.entries.values()]) if(o.employer===e&&c.start<=o.start&&o.end<=c.end) st.entries.delete(o.id);
+      st.entries.set(id,c);er.forEach(r=>st.rows.set(key(r),r))}
+    st.bank.version++}
+  const re=[];for(const[e,c] of Object.entries(reused)) for(const k of c.refs){const j=st.rows.get(k);if(q.start<=j.date_added&&j.date_added<q.end) re.push(j)}
+  const rows=dedupe(re.concat(fresh));const sources={},age={};
+  q.emps.forEach(e=>{sources[e]=reused[e]?'Prior coverage':'New lookup';age[e]=reused[e]?(now-reused[e].fetched)/1000:0});
+  return{strategy:st.strategy,label:q.label,decisions:p.decisions,missing:p.missing,purchased,requests,rows,sources,age,fields:q.fields,ms:performance.now()-t0}}
+
+function reference(q){const w=new Set(q.emps);return JOBS.filter(j=>w.has(j.company_id)&&q.start<=j.date_added&&j.date_added<q.end).sort((a,b)=>key(a)<key(b)?-1:1)}
+function projected(j,fields){const o={provider:j.provider,company_id:j.company_id,job_id:j.job_id};fields.forEach(f=>o[f]=f==='date_added'?iso(j.date_added):j[f]);const s={};Object.keys(o).sort().forEach(k=>s[k]=o[k]);return s}
+const canon=(rows,fields)=>JSON.stringify([...rows].sort((a,b)=>key(a)<key(b)?-1:1).map(j=>projected(j,fields)));
+function compare(run,ref){
+  const rm=new Map(run.rows.map(j=>[key(j),j])),fm=new Map(ref.map(j=>[key(j),j]));const cnt={};run.rows.forEach(j=>cnt[key(j)]=(cnt[key(j)]||0)+1);
+  const id=k=>k.split('|')[2];
+  const missing=[...fm.keys()].filter(k=>!rm.has(k)).map(id),extra=[...rm.keys()].filter(k=>!fm.has(k)).map(id),dup=Object.keys(cnt).filter(k=>cnt[k]>1).map(id);
+  const changed=[...rm.keys()].filter(k=>fm.has(k)&&JSON.stringify(projected(rm.get(k),run.fields))!==JSON.stringify(projected(fm.get(k),run.fields))).map(id);
+  const n=missing.length+extra.length+dup.length+changed.length;
+  return{status:n?'different':'equal',missing,extra,dup,changed,n,runCanon:canon([...rm.values()],run.fields),refCanon:canon(ref,run.fields)}}
+async function sha(text){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'unavailable in this browser'}}
+function invalidate(bank,ws,e){const k=ws+'|fixture|'+e;bank.gens[k]=(bank.gens[k]||0)+1;
+  for(const st of Object.values(bank.stores)) if(st.ws===ws){for(const[id,c] of [...st.entries]) if(c.employer===e) st.entries.delete(id);for(const[k2,j] of [...st.rows]) if(j.company_id===e) st.rows.delete(k2)}bank.version++;return bank.gens[k]}
+function benchQueries(ws){return[mkQuery(ws,['A','B'],S30,ALL_FIELDS,false,'Q1'),mkQuery(ws,['A','B'],S7,ALL_FIELDS,false,'Q2'),mkQuery(ws,['A','B'],S7,ALL_FIELDS,false,'Q3'),mkQuery(ws,['A','B','C'],S7,ALL_FIELDS,false,'Q4')]}
+function runBenchmark(){const bank=newBank(),out={rows:{},ms:{},equal:true,q4:null};
+  for(const s of STRATS){const stx=store(bank,'bench',s);out.rows[s]=0;out.ms[s]=0;
+    for(const q of benchQueries('bench')){const r=execute(plan(q,stx,NOW0),stx,NOW0);out.rows[s]+=r.purchased;out.ms[s]+=r.ms;if(compare(r,reference(q)).status!=='equal') out.equal=false;if(s==='cortex'&&q.label==='Q4') out.q4=r}}
+  const b=out.rows.per_company_exact*3,c=out.rows.cortex*3;out.reduction=b===0?null:(b-c)/b;return out}
+
+/* ======================= session + UI ======================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S;
+function reset(keepWs){S={ws:keepWs||'W1',now:NOW0,bank:newBank(),history:[],pending:null,last:null,bench:null,n:0}}
+reset();
+const say=t=>{$('msg').textContent=t};
+
+function preview(q){const plans={};STRATS.forEach(s=>plans[s]=plan(q,store(S.bank,q.ws,s),S.now));S.pending={q,plans,version:S.bank.version};return S.pending}
+function stale(){return S.pending&&(S.pending.version!==S.bank.version||S.pending.q.ws!==S.ws)}
+function executePending(){const p=S.pending;if(!p) return null;S.pending=null;
+  if(p.version!==S.bank.version||p.q.ws!==S.ws) throw new Error('Coverage changed since this plan was previewed — preview a fresh plan');
+  const runs={},comps={},ref=reference(p.q);
+  for(const s of STRATS){runs[s]=execute(p.plans[s],store(S.bank,p.q.ws,s),S.now);comps[s]=compare(runs[s],ref)}
+  const e={label:p.q.label,q:p.q,runs,comps};S.history.push(e);S.last=e;return e}
+function totals(){const t={};STRATS.forEach(s=>t[s]={rows:S.history.reduce((a,e)=>a+e.runs[s].purchased,0),req:S.history.reduce((a,e)=>a+e.runs[s].requests,0),ms:S.history.reduce((a,e)=>a+e.runs[s].ms,0),equal:S.history.every(e=>e.comps[s].status==='equal')});return t}
+
+function readForm(){const emps=['A','B','C'].filter(e=>$('emp'+e).checked);const f=[];if($('fTitle').checked)f.push('title');if($('fUrl').checked)f.push('url');if($('fDate').checked)f.push('date_added');
+  return mkQuery(S.ws,emps,$('lb7').checked?S7:S30,f,$('fresh').checked,'R'+(++S.n))}
+
+function renderRows(){$('rowsTable').innerHTML='<thead><tr><th>Employer</th><th>ID</th><th>Title</th><th>Posted (UTC)</th></tr></thead><tbody>'+JOBS.map(j=>`<tr><td>${j.company_id}</td><td>${j.job_id}</td><td>${esc(j.title)}</td><td>${fmtDay(j.date_added)} 12:00</td></tr>`).join('')+'</tbody>'}
+function renderPlan(){const p=S.pending;
+  if(!p){$('planSub').textContent=S.last?`Plan ${S.last.label} was executed. Preview a new query to plan again.`:'Preview a query to see what Cortex would reuse and fetch.';$('planMetrics').innerHTML='';$('planTable').innerHTML='';$('otherTable').innerHTML='';$('execBtn').disabled=true;return}
+  const cp=p.plans.cortex,q=p.q;
+  $('planSub').textContent=`Fixture  /  ${q.label}  /  ${q.ws}  ·  ${q.emps.join(' + ')} from ${fmtDay(q.start)} to ${fmtDay(q.end)} (exclusive)`+(q.fresh?'  ·  fresh-only':'');
+  $('planMetrics').innerHTML=`<div><small>Reused</small><b>${cp.decisions.filter(d=>d.hit).length} employers</b></div><div><small>Fetch</small><b>${cp.missing.length?cp.missing.join(', ')+' only':'nothing'}</b></div><div><small>Output window</small><b>${Math.round((q.end-q.start)/DAY)} days</b></div>`;
+  $('planTable').innerHTML='<thead><tr><th>Company</th><th>Coverage</th><th>Reason</th></tr></thead><tbody>'+cp.decisions.map(d=>`<tr><td><b>${d.employer}</b></td><td>${d.covStart==null?'None':fmtDay(d.covStart)+' – '+fmtDay(d.covEnd)+(d.hit?'':' (refused)')}</td><td><span class="tag ${d.hit?'hit':'miss'}">${d.hit?'Reuse':'Fetch'}</span> ${esc(d.reason)}</td></tr>`).join('')+'</tbody>';
+  $('otherTable').innerHTML='<thead><tr><th>Strategy</th><th>Employers to fetch</th></tr></thead><tbody>'+STRATS.map(s=>`<tr><td>${LABEL[s]}</td><td>${p.plans[s].missing.join(', ')||'none (all reused)'}</td></tr>`).join('')+'</tbody>';
+  const st=stale();$('execBtn').disabled=st;if(st) say('This plan is stale — coverage or workspace changed after preview. Preview a fresh plan.')}
+function bars(rowsBy,extra){const max=Math.max(1,...STRATS.map(s=>rowsBy[s]));
+  return '<thead><tr><th>Strategy</th><th>Rows purchased</th><th>Modelled credits</th>'+extra.head+'<th class="barcell"></th></tr></thead><tbody>'+STRATS.map(s=>`<tr><td><b>${LABEL[s]}</b></td><td><b>${rowsBy[s]}</b></td><td>${credits(rowsBy[s])}</td>${extra.cell(s)}<td class="barcell"><div class="bar ${s==='cortex'?'cx':''}" style="width:${rowsBy[s]/max*100}%"></div></td></tr>`).join('')+'</tbody>'}
+function renderCmp(){if(!S.history.length){$('cmpTable').innerHTML='<tr><td class="note">No requests executed yet. Use the query builder or Replay Q1 → Q4.</td></tr>';$('perReq').innerHTML='';$('cmpVerdict').textContent='';return}
+  const t=totals(),r={};STRATS.forEach(s=>r[s]=t[s].rows);
+  $('cmpTable').innerHTML=bars(r,{head:'<th>Requests</th><th>Elapsed</th><th>Answers</th>',cell:s=>`<td>${t[s].req}</td><td>${t[s].ms.toFixed(2)} ms</td><td>${t[s].equal?'equal':'<b class="miss">mismatch</b>'}</td>`});
+  $('perReq').innerHTML='<thead><tr><th>Request</th><th>Employers</th><th>Start</th>'+STRATS.map(s=>`<th>${LABEL[s]}</th>`).join('')+'</tr></thead><tbody>'+S.history.map(e=>`<tr><td>${e.label}</td><td>${e.q.emps.join('+')}</td><td>${fmtDay(e.q.start)}</td>${STRATS.map(s=>`<td>${e.runs[s].purchased}</td>`).join('')}</tr>`).join('')+'</tbody>';
+  const allEq=STRATS.every(s=>t[s].equal),best=t.whole_exact.rows<=t.per_company_exact.rows?'whole_exact':'per_company_exact';const v=$('cmpVerdict');
+  if(!allEq){v.className='verdict bad';v.textContent='An answer differs from the fresh reference — savings claims are hidden. Open the inspector.'}
+  else{v.className='verdict';v.textContent=`Every strategy returned the same verified answers. Direct bought ${t.direct.rows} rows, the best baseline (${LABEL[best]}) ${t[best].rows}, Cortex ${t.cortex.rows}.`}}
+async function renderInsp(){const e=S.last;['invA','invB','invC'].forEach(i=>$(i).disabled=!e);
+  if(!e){$('inspSub').textContent='Execute a plan to inspect Cortex\u2019s answer against a fresh filtered reference.';$('inspMetrics').innerHTML='';$('inspTable').innerHTML='';$('fieldTable').innerHTML='';$('digests').textContent='';$('reasonTable').innerHTML='';return}
+  const run=e.runs.cortex,c=e.comps.cortex;
+  $('inspSub').textContent=`Fixture  /  ${e.label}  /  ${e.q.ws}`;
+  $('inspMetrics').innerHTML=`<div><small>Result IDs</small><b>${run.rows.length}</b></div><div><small>Differences</small><b>${c.n}</b></div><div><small>Status</small><b class="${c.status==='equal'?'hit':'miss'}">${c.status[0].toUpperCase()+c.status.slice(1)}</b></div>`;
+  $('inspTable').innerHTML='<thead><tr><th>Employer</th><th>Returned IDs</th><th>Source</th><th>Data age</th></tr></thead><tbody>'+e.q.emps.map(m=>`<tr><td><b>${m}</b></td><td>${run.rows.filter(j=>j.company_id===m).map(j=>j.job_id).join(', ')||'(none)'}</td><td><span class="tag ${run.sources[m]==='Prior coverage'?'hit':'miss'}">${run.sources[m]}</span></td><td>${Math.round(run.age[m])} s</td></tr>`).join('')+'</tbody>';
+  const ref=new Map(reference(e.q).map(j=>[j.job_id,j]));const fr=[];
+  run.rows.forEach(j=>run.fields.forEach(f=>{const a=projected(j,[f])[f],r=ref.get(j.job_id),b=r?projected(r,[f])[f]:'(missing)';fr.push(`<tr><td>${j.job_id}</td><td>${f}</td><td>${esc(a)}</td><td>${a===b?'<span class="hit">equal</span>':'<b class="miss">differs</b>'}</td></tr>`)}));
+  $('fieldTable').innerHTML='<thead><tr><th>ID</th><th>Field</th><th>Value</th><th>Vs fresh reference</th></tr></thead><tbody>'+fr.join('')+'</tbody>';
+  $('reasonTable').innerHTML='<thead><tr><th>Strategy</th><th>Employer</th><th>Decision</th><th>Reason</th></tr></thead><tbody>'+STRATS.flatMap(s=>e.runs[s].decisions.map(d=>`<tr><td>${LABEL[s]}</td><td>${d.employer}</td><td>${d.hit?'reuse':'fetch'}</td><td>${esc(d.reason)}</td></tr>`)).join('')+'</tbody>';
+  const [h1,h2]=await Promise.all([sha(c.runCanon),sha(c.refCanon)]);
+  $('digests').textContent=`Cortex SHA-256 ${h1}  ·  fresh reference SHA-256 ${h2}  ·  ${h1===h2?'digests match':'DIGESTS DIFFER'}`}
+function renderBench(){const b=S.bench;if(!b) return;
+  $('benchTable').innerHTML=bars(b.rows,{head:'<th>Elapsed</th>',cell:s=>`<td>${b.ms[s].toFixed(2)} ms</td>`});
+  const v=$('benchVerdict');
+  if(b.equal&&b.reduction!==null){v.className='verdict';v.textContent=`Cortex buys ${b.rows.cortex} rows across four requests; the per-company exact cache buys ${b.rows.per_company_exact}. That is ${Math.round(b.reduction*100)}% fewer modelled credits (${credits(b.rows.per_company_exact)} → ${credits(b.rows.cortex)}), with all 16 answers equal to the fresh reference.`}
+  else{v.className='verdict bad';v.textContent=b.reduction===null?'Baseline cost is zero: reduction not applicable.':'Savings claim hidden: an answer differs from the reference.'}}
+function render(){$('clockBadge').textContent='Clock '+new Date(S.now).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})+' UTC';$('ws').value=S.ws;renderPlan();renderCmp();renderInsp();renderBench()}
+function guard(fn){return ev=>{ev&&ev.preventDefault&&ev.preventDefault();try{fn()}catch(err){S.pending=null;say(err.message+'. Nothing partial was committed.')}render()}}
+
+$('qform').addEventListener('submit',guard(()=>{const q=readForm();preview(q);say(`Plan ${q.label} ready. Planning made no fetch.`)}));
+$('execBtn').addEventListener('click',guard(()=>{const e=executePending();if(e) say(`${e.label}: Cortex bought ${e.runs.cortex.purchased} rows · answer ${e.comps.cortex.status} to the fresh reference.`)}));
+$('replay').addEventListener('click',guard(()=>{reset(S.ws);let e;for(const q of benchQueries(S.ws)){preview(q);e=executePending()}say('Replayed Q1 → Q4 in this session. Try Invalidate B and replan.')}));
+$('reset').addEventListener('click',guard(()=>{reset(S.ws);say('All four stores, history and the fixture clock were cleared.')}));
+$('advance').addEventListener('click',guard(()=>{S.now+=6*MIN;say('Fixture clock advanced 6 minutes: existing coverage has expired.')}));
+$('ws').addEventListener('change',guard(()=>{S.ws=$('ws').value;say(`Workspace ${S.ws}: stores are isolated, so the next plan is cold.`)}));
+const inv=e=>guard(()=>{const g=invalidate(S.bank,S.ws,e);if(e==='B'&&S.last){preview({...S.last.q,ws:S.ws,label:'R'+(++S.n)});say(`B invalidated (generation ${g}). The new plan fetches only B.`)}else say(`${e} invalidated (generation ${g}). Preview a plan to see the forced miss.`)});
+$('invA').addEventListener('click',inv('A'));$('invB').addEventListener('click',inv('B'));$('invC').addEventListener('click',inv('C'));
+$('benchBtn').addEventListener('click',guard(()=>{S.bench=runBenchmark();say('Benchmark run in isolated stores.')}));
+renderRows();render();
+window.__cortex={runBenchmark,S:()=>S};
+}
+</script>
+</body>
+</html>

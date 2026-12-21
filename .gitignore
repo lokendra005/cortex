@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+*.db
+*.sqlite
+data/
+exports/
+*-metrics.json
+.streamlit/secrets.toml
